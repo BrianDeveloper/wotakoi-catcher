@@ -80,10 +80,11 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
   const isRatingAutocomplete = interaction.type === 4 && commandName === 'calificar'
   const isStatusAutocomplete = interaction.type === 4 && commandName === 'titulos'
     && interaction.data?.options?.some((opt) => opt.name === 'estado' && opt.focused)
-  console.log('[discord] interaction:', { type: interaction.type, commandName, isStatusAutocomplete, options: interaction.data?.options })
-  if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete && !isStatusAutocomplete) || typeof interaction.token !== 'string') {
+  const isTitlePageButton = interaction.type === 3
+    && /^titles:(all|anime|movie|series):(PENDING|IN_MACHINE|WATCHING|WATCHED|all):\d+$/.test(interaction.data?.custom_id || '')
   const isRankingPageButton = interaction.type === 3
     && /^ranking:(all|anime|movie|series):\d+$/.test(interaction.data?.custom_id || '')
+  console.log('[discord] interaction:', { type: interaction.type, commandName, isStatusAutocomplete, options: interaction.data?.options })
   if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete && !isStatusAutocomplete) || typeof interaction.token !== 'string') {
     return res.status(400).json({ error: 'Interacción no compatible.' })
   }
