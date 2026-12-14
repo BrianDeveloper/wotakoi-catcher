@@ -10,7 +10,23 @@ const STATUS_LABELS = {
   WATCHING: 'Viendo',
   WATCHED: 'Visto',
 }
+const DEFAULT_STATUS_ORDER = ['PENDING', 'IN_MACHINE', 'WATCHING', 'WATCHED']
 const MAX_TITLE_LENGTH = 130
+
+export function buildStatusAutocompleteResponse(focusedValue, statuses = DEFAULT_STATUS_ORDER) {
+  const query = String(focusedValue ?? '').trim().toLowerCase()
+  const choices = statuses
+    .filter((status) => {
+      const label = STATUS_LABELS[status] || ''
+      return status.toLowerCase().includes(query) || label.toLowerCase().includes(query)
+    })
+    .slice(0, 25)
+    .map((status) => ({
+      name: STATUS_LABELS[status] ? `${status} (${STATUS_LABELS[status]})` : status,
+      value: status,
+    }))
+  return { type: 8, data: { choices } }
+}
 
 function escapeMarkdown(value) {
   return String(value || '').replace(/[\\_*~|`>]/g, '\\$&')

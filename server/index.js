@@ -6,6 +6,7 @@ import { buildDiscordInteractionResponse } from './discord.js'
 import { verifyDiscordRequest } from './discordInteractions.js'
 import { getTitles } from './discordSuggestions.js'
 import { buildAutocompleteResponse, getFocusedOption } from './discordRatings.js'
+import { buildStatusAutocompleteResponse } from './discordTitleList.js'
 import { normalizeRaterKey, validateRating } from './ratings.js'
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -84,7 +85,7 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
     && /^titles:(all|anime|movie|series):(PENDING|IN_MACHINE|WATCHING|WATCHED|all):\d+$/.test(interaction.data?.custom_id || '')
   const isRankingPageButton = interaction.type === 3
     && /^ranking:(all|anime|movie|series):\d+$/.test(interaction.data?.custom_id || '')
-  console.log('[discord] interaction:', { type: interaction.type, commandName, isStatusAutocomplete, options: interaction.data?.options })
+
   if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete && !isStatusAutocomplete) || typeof interaction.token !== 'string') {
     return res.status(400).json({ error: 'Interacción no compatible.' })
   }
@@ -98,6 +99,10 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
       console.error('[discord] No se pudo autocompletar el título:', error.message)
       return res.json({ type: 8, data: { choices: [] } })
     }
+  }
+
+  if (isStatusAutocomplete) {
+    return res.json(buildStatusAutocompleteResponse(getFocusedOption(interaction), TITLE_STATUSES))
   }
 
   let callback

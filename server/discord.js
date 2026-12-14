@@ -197,7 +197,10 @@ function getTitleListRequest(interaction) {
   const category = getOption(interaction, 'categoria') || 'all'
   if (!['all', 'anime', 'movie', 'series'].includes(category)) return null
 
-  const status = getOption(interaction, 'estado') || 'all'
+  const rawStatus = String(getOption(interaction, 'estado') || '').trim()
+  const status = rawStatus && rawStatus.toLowerCase() !== 'all'
+    ? rawStatus.toUpperCase()
+    : 'all'
   if (!['all', 'PENDING', 'IN_MACHINE', 'WATCHING', 'WATCHED'].includes(status)) return null
 
   return {
