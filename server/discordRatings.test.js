@@ -35,6 +35,10 @@ test('construye un podio fijo y numera el resto desde el cuarto puesto', () => {
   assert.match(embed.footer.text, /5 obras calificadas/)
   assert.equal(response.components[0].components[0].disabled, true)
   assert.equal(response.components[0].components[1].disabled, true)
+  assert.notEqual(
+    response.components[0].components[0].custom_id,
+    response.components[0].components[1].custom_id,
+  )
   assert.deepEqual(response.allowed_mentions.parse, [])
 })
 
