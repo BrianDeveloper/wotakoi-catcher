@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
+import { Shuffle } from 'lucide-react'
 import { useClawMachine } from '../../context/ClawMachineContext'
-import { CAPSULE_LIMIT } from '../../constants/game'
 import { CONTROL_BUTTONS, STATE_COLORS } from '../../constants/theme'
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -163,37 +163,18 @@ export function ClawControls() {
         </motion.button>
       </div>
 
-      {/* Status / LED Capsule Counter */}
-      <div className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1">
-        <div
-          title={`${remaining.length} cápsulas en máquina`}
-          style={{
-            background: '#090d16',
-            border: '2px solid #000',
-            borderRadius: 6,
-            padding: '3px 7px',
-            boxShadow: `inset 0 1px 4px rgba(0,0,0,0.85), 0 0 8px ${controlsAccent}33`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <span
-            className="font-pixel"
-            style={{
-              fontSize: 8,
-              letterSpacing: '0.5px',
-              color: machineState === 'empty' ? STATE_COLORS.error : controlsAccent,
-              textShadow: `0 0 6px ${machineState === 'empty' ? STATE_COLORS.error : controlsAccent}`,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {machineState === 'idle' && `${remaining.length}/${CAPSULE_LIMIT}`}
-            {machineState !== 'idle' && machineState !== 'dispensed' && machineState !== 'empty' && 'PLAYING'}
-            {machineState === 'dispensed' && '¡PREMIO!'}
-            {machineState === 'empty' && 'AGOTADO'}
-          </span>
-        </div>
+      {/* Status Text */}
+      <div className="font-pixel flex-1 min-w-0 truncate text-center hidden min-[440px]:block px-1" style={{
+        fontSize: 8,
+        letterSpacing: '1px',
+        color: 'var(--c-text-main)',
+        textTransform: 'uppercase',
+        textAlign: 'center',
+        textShadow: `0 0 6px ${controlsAccent}`,
+      }}>
+        {machineState !== 'idle' && machineState !== 'dispensed' && machineState !== 'empty' && 'PLAYING...'}
+        {machineState === 'dispensed' && '¡PREMIO!'}
+        {machineState === 'empty' && 'AGOTADO'}
       </div>
 
       {/* Action Buttons */}
@@ -204,6 +185,8 @@ export function ClawControls() {
           whileTap={machineState === 'idle' && !isShaking ? { y: 3, scale: 0.92 } : {}}
           onClick={handleShake}
           disabled={machineState !== 'idle' || isShaking || remaining.length === 0}
+          title="Agitar cápsulas (R)"
+          aria-label="Agitar cápsulas"
           style={{
             borderRadius: '50%',
             background: machineState === 'idle' && !isShaking ? CONTROL_BUTTONS.shakeBgActive : CONTROL_BUTTONS.shakeBgDisabled,
@@ -215,7 +198,7 @@ export function ClawControls() {
             padding: 0
           }}
         >
-          <span style={{ fontSize: 20 }}>🔄️</span>
+          <Shuffle size={20} strokeWidth={2.5} />
         </motion.button>
 
         {/* Big Play Button */}
@@ -223,12 +206,12 @@ export function ClawControls() {
           animate={
             canPlay
               ? {
-                  boxShadow: [
-                    '0 0 0 3px color-mix(in srgb, var(--c-machine-accent) 65%, transparent), 0 0 16px 2px color-mix(in srgb, var(--c-machine-accent) 50%, transparent)',
-                    '0 0 0 3px color-mix(in srgb, var(--c-machine-accent) 30%, transparent), 0 0 7px 1px color-mix(in srgb, var(--c-machine-accent) 25%, transparent)',
-                    '0 0 0 3px color-mix(in srgb, var(--c-machine-accent) 65%, transparent), 0 0 16px 2px color-mix(in srgb, var(--c-machine-accent) 50%, transparent)',
-                  ],
-                }
+                boxShadow: [
+                  '0 0 0 3px color-mix(in srgb, var(--c-machine-accent) 65%, transparent), 0 0 16px 2px color-mix(in srgb, var(--c-machine-accent) 50%, transparent)',
+                  '0 0 0 3px color-mix(in srgb, var(--c-machine-accent) 30%, transparent), 0 0 7px 1px color-mix(in srgb, var(--c-machine-accent) 25%, transparent)',
+                  '0 0 0 3px color-mix(in srgb, var(--c-machine-accent) 65%, transparent), 0 0 16px 2px color-mix(in srgb, var(--c-machine-accent) 50%, transparent)',
+                ],
+              }
               : { boxShadow: 'none' }
           }
           transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}

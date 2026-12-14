@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { KeyRound } from 'lucide-react'
 import { useClawMachine } from '../../context/ClawMachineContext'
 import {
   getNotificationSettings,
@@ -202,7 +203,7 @@ export function AdminControls() {
           boxShadow: SHADOWS.floating,
         }}
       >
-        🔑
+        <KeyRound size={18} strokeWidth={2.2} />
         {connected && (
           <span
             aria-label="Admin conectado"

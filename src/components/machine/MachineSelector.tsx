@@ -11,11 +11,11 @@ export function MachineSelector() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, width: '100%', maxWidth: 480 }}>
-      {/* Selector compacto en móvil (< 520px) */}
+      {/* Selector compacto en móvil (< 640px) */}
       <div
         role="tablist"
         aria-label="Seleccionar máquina"
-        className="flex min-[520px]:hidden items-center justify-center gap-2 flex-wrap"
+        className="flex min-[640px]:hidden items-center justify-center gap-2 flex-wrap"
       >
         {MACHINES.map((machine) => {
           const active = machine.key === categoryFilter
@@ -47,7 +47,7 @@ export function MachineSelector() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', justifyContent: 'center' }}>
         {/* Left: previous machine (desktop / tablet) */}
         <motion.button
-          className="hidden min-[520px]:flex"
+          className="hidden min-[640px]:flex"
           whileHover={{ y: -2 }}
           whileTap={{ y: 2, scale: 0.92 }}
           onClick={() => changeMachine('left')}
@@ -113,7 +113,7 @@ export function MachineSelector() {
 
         {/* Right: next machine (desktop / tablet) */}
         <motion.button
-          className="hidden min-[520px]:flex"
+          className="hidden min-[640px]:flex"
           whileHover={{ y: -2 }}
           whileTap={{ y: 2, scale: 0.92 }}
           onClick={() => changeMachine('right')}

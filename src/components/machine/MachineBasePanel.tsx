@@ -54,7 +54,7 @@ export function MachineBasePanel() {
             <span className="font-mono font-extrabold text-black text-sm tracking-tight">100¥</span>
           </div>
           <p className="font-mono text-[10px] text-amber-200 font-bold uppercase tracking-wider text-center leading-tight">
-            {machineState === 'dispensed' ? '↑ ¡Toca tu premio!' : 'Inserta una moneda y presiona GO!'}
+            {machineState === 'dispensed' ? '↑ ¡Toca tu premio!' : 'Mueve la garra y presiona GO!'}
           </p>
         </div>
       </div>

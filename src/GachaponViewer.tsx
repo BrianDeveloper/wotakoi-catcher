@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
+import { BookOpen, History, Volume2, VolumeX } from 'lucide-react'
 import { useClawMachine } from './context/ClawMachineContext'
 import type { MachineKey, ThemeStyle } from './types'
 import { SHADOWS, STATE_COLORS } from './constants/theme'
@@ -65,7 +66,7 @@ export default function GachaponViewer() {
           boxShadow: SHADOWS.floating,
         }}
       >
-        {muted ? '🔇' : '🔊'}
+        {muted ? <VolumeX size={18} strokeWidth={2.2} /> : <Volume2 size={18} strokeWidth={2.2} />}
       </button>
 
       {/* Library toggle (discreto, fijo arriba-derecha) */}
@@ -92,7 +93,7 @@ export default function GachaponViewer() {
           boxShadow: SHADOWS.floating,
         }}
       >
-        📚
+        <BookOpen size={18} strokeWidth={2.2} />
       </button>
 
       {/* History toggle (discreto, fijo arriba-derecha) */}
@@ -119,7 +120,7 @@ export default function GachaponViewer() {
           boxShadow: SHADOWS.floating,
         }}
       >
-        🕘
+        <History size={18} strokeWidth={2.2} />
       </button>
 
       {/* Title */}

@@ -1,6 +1,5 @@
 import { motion } from 'framer-motion'
 import { useClawMachine } from '../../context/ClawMachineContext'
-import { SURFACES } from '../../constants/theme'
 import { CAPSULE_DROP_TRANSITION } from '../../constants/animations'
 import { CapsuleBall } from '../ui/CapsuleBall'
 import { ClawMechanism } from './ClawMechanism'
@@ -76,17 +75,19 @@ export function CapsuleDome() {
       {/* Brillo de cristal (barrido diagonal animado) */}
       <div className="glass-shine" />
 
+      {/* Pared del conducto de premios (divisor metálico/acrílico) */}
       <div style={{
         position: 'absolute',
         bottom: 0,
-        left: 80,
-        width: 8,
-        height: 60,
-        background: SURFACES.glassWash,
-        border: '2px solid var(--c-machine-light)',
+        left: 79,
+        width: 10,
+        height: 64,
+        background: 'linear-gradient(90deg, #94a3b8 0%, #e2e8f0 35%, #64748b 100%)',
+        border: '1.5px solid #18181b',
         borderBottom: 'none',
         borderRadius: '4px 4px 0 0',
-        zIndex: 2
+        boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.6), 2px 0 6px rgba(0,0,0,0.45)',
+        zIndex: 2,
       }} />
 
       {remaining.map((anime, i) => (

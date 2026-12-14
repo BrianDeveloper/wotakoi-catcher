@@ -51,7 +51,7 @@ const CATEGORIES = ['anime', 'movie', 'series', 'all']
 const app = express()
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, DELETE, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-key, x-signature-ed25519, x-signature-timestamp')
   if (req.method === 'OPTIONS') return res.sendStatus(204)
   next()
@@ -641,9 +641,14 @@ app.post('/api/admin/reset', isAdmin, async (req, res) => {
   }
 })
 
-app.get('/api/health', (req, res) => {
-  res.json({ ok: true })
-})
+function sendHealth(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  if (req.method === 'HEAD') return res.sendStatus(200)
+  return res.status(200).json({ ok: true, status: 'ok', uptime: Math.floor(process.uptime()) })
+}
+
+app.get(['/', '/health', '/api/health'], sendHealth)
+app.head(['/', '/health', '/api/health'], sendHealth)
 
 app.listen(config.port, () => {
   console.log(`Backend escuchando en http://localhost:${config.port}`)
