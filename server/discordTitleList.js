@@ -16,27 +16,29 @@ function escapeMarkdown(value) {
   return String(value || '').replace(/[\\_*~|`>]/g, '\\$&')
 }
 
-export function createTitleListResponse({ titles, count, page, category }) {
+export function createTitleListResponse({ titles, count, page, category, status }) {
   const pageCount = Math.max(1, Math.ceil(count / TITLE_LIST_PAGE_SIZE))
   const currentPage = Math.min(Math.max(1, page), pageCount)
   const categoryLabel = category ? CATEGORY_LABELS[category] : 'Todas las categorías'
+  const statusLabel = status ? STATUS_LABELS[status] : 'Todos los estados'
   const lines = titles.map((title) => {
     const name = escapeMarkdown(title.title).slice(0, MAX_TITLE_LENGTH) || 'Sin título'
     const titleCategory = CATEGORY_LABELS[title.category] || 'Sin categoría'
-    const status = STATUS_LABELS[title.status] || title.status || 'Sin estado'
-    return `• **${name}** · ${titleCategory} · ${status}`
+    const titleStatus = STATUS_LABELS[title.status] || title.status || 'Sin estado'
+    return `• **${name}** · ${titleCategory} · ${titleStatus}`
   })
   const description = lines.length
     ? lines.join('\n')
-    : 'No hay títulos registrados en esta categoría.'
+    : `No hay títulos registrados${category ? ` en ${categoryLabel.toLowerCase()}` : ''}${status ? ` con estado ${statusLabel.toLowerCase()}` : ''}.`
   const categoryId = category || 'all'
+  const statusId = status || 'all'
 
   return {
     embeds: [{
       color: 0x7c3aed,
       title: '📚 Títulos de la máquina',
       description,
-      footer: { text: `${categoryLabel} · ${count} títulos · Página ${currentPage}/${pageCount}` },
+      footer: { text: `${categoryLabel} · ${statusLabel} · ${count} títulos · Página ${currentPage}/${pageCount}` },
     }],
     components: [{
       type: 1,
@@ -45,14 +47,14 @@ export function createTitleListResponse({ titles, count, page, category }) {
           type: 2,
           style: 2,
           label: '← Anterior',
-          custom_id: `titles:${categoryId}:${Math.max(1, currentPage - 1)}`,
+          custom_id: `titles:${categoryId}:${statusId}:${Math.max(1, currentPage - 1)}`,
           disabled: currentPage <= 1,
         },
         {
           type: 2,
           style: 2,
           label: 'Siguiente →',
-          custom_id: `titles:${categoryId}:${Math.min(pageCount, currentPage + 1)}`,
+          custom_id: `titles:${categoryId}:${statusId}:${Math.min(pageCount, currentPage + 1)}`,
           disabled: currentPage >= pageCount,
         },
       ],

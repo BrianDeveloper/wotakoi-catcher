@@ -61,6 +61,11 @@ export const titlesCommand = new SlashCommandBuilder()
           { name: 'Anime', value: 'anime' },
           { name: 'Película', value: 'movie' },
           { name: 'Serie', value: 'series' }))
+  .addStringOption((option) =>
+    option.setName('estado')
+        .setDescription('Filtra por estado')
+        .setRequired(false)
+        .setAutocomplete(true))
 
 export async function getTitles() {
   if (!config.discordToken || !config.discordChannelId) {
@@ -178,23 +183,35 @@ async function createSuggestionResponse(interaction) {
 
 function getTitleListRequest(interaction) {
   if (interaction.type === 3) {
-    const match = /^titles:(all|anime|movie|series):(\d+)$/.exec(interaction.data?.custom_id || '')
+    const match = /^titles:(all|anime|movie|series):(PENDING|IN_MACHINE|WATCHING|WATCHED|all):(\d+)$/.exec(interaction.data?.custom_id || '')
     if (!match) return null
-    const page = Number(match[2])
+    const page = Number(match[3])
     if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return null
-    return { category: match[1] === 'all' ? null : match[1], page }
+    return {
+      category: match[1] === 'all' ? null : match[1],
+      status: match[2] === 'all' ? null : match[2],
+      page,
+    }
   }
 
   const category = getOption(interaction, 'categoria') || 'all'
   if (!['all', 'anime', 'movie', 'series'].includes(category)) return null
-  return { category: category === 'all' ? null : category, page: 1 }
+
+  const status = getOption(interaction, 'estado') || 'all'
+  if (!['all', 'PENDING', 'IN_MACHINE', 'WATCHING', 'WATCHED'].includes(status)) return null
+
+  return {
+    category: category === 'all' ? null : category,
+    status: status === 'all' ? null : status,
+    page: 1,
+  }
 }
 
 async function createTitleListMessage(interaction) {
   const request = getTitleListRequest(interaction)
   if (!request) return { content: '⚠️ No se pudo interpretar la página de títulos.', components: [] }
 
-  let result = await getAllTitlesPage(request.category, request.page, TITLE_LIST_PAGE_SIZE)
+  let result = await getAllTitlesPage(request.category, request.page, TITLE_LIST_PAGE_SIZE, request.status)
   if (result.error) {
     console.error('[discord] Error al consultar títulos:', result.error.message || result.error)
     return { content: '❌ No se pudieron consultar los títulos. Inténtalo más tarde.', components: [] }
@@ -202,7 +219,7 @@ async function createTitleListMessage(interaction) {
 
   const lastPage = Math.max(1, Math.ceil(result.count / TITLE_LIST_PAGE_SIZE))
   if (request.page > lastPage) {
-    result = await getAllTitlesPage(request.category, lastPage, TITLE_LIST_PAGE_SIZE)
+    result = await getAllTitlesPage(request.category, lastPage, TITLE_LIST_PAGE_SIZE, request.status)
     if (result.error) {
       console.error('[discord] Error al consultar títulos:', result.error.message || result.error)
       return { content: '❌ No se pudieron consultar los títulos. Inténtalo más tarde.', components: [] }
@@ -215,6 +232,7 @@ async function createTitleListMessage(interaction) {
     count: result.count,
     page: request.page,
     category: request.category,
+    status: request.status,
   })
 }
 

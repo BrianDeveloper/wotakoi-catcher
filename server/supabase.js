@@ -125,7 +125,7 @@ export async function getAllTitles(category = null, limit = 500) {
   return { data: (data || []).map(mapRowToCapsule), error }
 }
 
-export async function getAllTitlesPage(category = null, page = 1, pageSize = 20) {
+export async function getAllTitlesPage(category = null, page = 1, pageSize = 20, status = null) {
   if (!supabase) return { data: null, error: 'sin supabase', count: 0 }
 
   const offset = (page - 1) * pageSize
@@ -135,6 +135,7 @@ export async function getAllTitlesPage(category = null, page = 1, pageSize = 20)
     .order('created_at', { ascending: false })
     .range(offset, offset + pageSize - 1)
   if (category) query = query.eq('category', category)
+  if (status) query = query.eq('status', status)
 
   const { data, error, count } = await query
   return { data: (data || []).map(mapRowToCapsule), error, count: count || 0 }

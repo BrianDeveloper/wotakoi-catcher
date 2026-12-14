@@ -97,6 +97,17 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
     }
   }
 
+  const isStatusAutocomplete = interaction.type === 4 && commandName === 'titulos'
+    && interaction.data?.options?.some((opt) => opt.name === 'estado' && opt.focused)
+  if (isStatusAutocomplete) {
+    const focused = getFocusedOption(interaction)?.toLowerCase() || ''
+    const choices = TITLE_STATUSES
+      .filter((s) => s.toLowerCase().includes(focused))
+      .slice(0, 25)
+      .map((s) => ({ name: s, value: s }))
+    return res.json({ type: 8, data: { choices } })
+  }
+
   let callback
   try {
     callback = await buildDiscordInteractionResponse(interaction)
