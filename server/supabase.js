@@ -383,6 +383,24 @@ export async function searchWatchedTitles(term = '', limit = 25) {
   return { data: (data || []).map(mapWatchStatsRow), error }
 }
 
+export async function searchAllTitles(term = '', limit = 25) {
+  if (!supabase) return { data: null, error: 'sin supabase' }
+  let query = supabase
+    .from(TABLE)
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  const cleanTerm = String(term || '').trim()
+  if (cleanTerm) {
+    query = query.ilike('title', `%${escapeLikePattern(cleanTerm)}%`)
+  }
+  const { data, error } = await query
+  const rows = (data || []).map(mapRowToCapsule)
+  // Priorizar obras que están en WATCHING para agilizar /estado -> WATCHED
+  rows.sort((a, b) => (a.status === 'WATCHING' ? 0 : 1) - (b.status === 'WATCHING' ? 0 : 1))
+  return { data: rows, error }
+}
+
 export async function upsertRating({
   mediaId,
   raterKey,

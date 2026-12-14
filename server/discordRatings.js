@@ -93,6 +93,18 @@ export function buildAutocompleteResponse(titles = []) {
   return { type: 8, data: { choices } }
 }
 
+export function buildSuggestionAutocompleteResponse(suggestions = []) {
+  const choices = suggestions.slice(0, AUTOCOMPLETE_LIMIT).map((item) => {
+    const yearPart = item.year ? ` (${item.year})` : ''
+    const suffix = `${yearPart} · ${categoryLabel(item.category)}`
+    return {
+      name: `${truncateText(item.title, 100 - suffix.length)}${suffix}`,
+      value: String(item.title).slice(0, 100),
+    }
+  })
+  return { type: 8, data: { choices } }
+}
+
 export function buildRatingResponse({
   media,
   rating,
@@ -137,6 +149,7 @@ export function buildHelpResponse() {
     '**/titulos** — Consulta los títulos registrados, con filtros y páginas.',
     '**/calificar** — Puntúa de 1 a 10 una obra ya vista, con comentario opcional.',
     '**/ranking** — Mira el podio de las obras mejor calificadas, con páginas.',
+    '**/estado** — Cambia el estado de una obra (requiere permiso de gestión).',
     '**/ayuda** — Muestra esta ayuda.',
   ].join('\n')
   return {

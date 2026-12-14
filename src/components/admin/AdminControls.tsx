@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useClawMachine } from '../../context/ClawMachineContext'
 import {
   getNotificationSettings,
@@ -8,7 +9,7 @@ import {
   setWebhookEnabled,
 } from '../../lib/api'
 import type { DiscordWebhookPayload, NotificationTemplateSettings } from '../../lib/api'
-import { STATE_COLORS } from '../../constants/theme'
+import { SHADOWS, STATE_COLORS } from '../../constants/theme'
 import { MachineAdminActions } from './MachineAdminActions'
 import type { CSSProperties } from 'react'
 
@@ -46,6 +47,9 @@ type TemplateTextField = 'content' | 'embedTitle' | 'embedDescription' | 'embedF
 
 export function AdminControls() {
   const {
+    adminOpen,
+    openAdmin,
+    closeAdmin,
     resetting,
     reshuffling,
     handleAdminReset,
@@ -69,6 +73,26 @@ export function AdminControls() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [preview, setPreview] = useState<DiscordWebhookPayload | null>(null)
+
+  useEffect(() => {
+    if (!adminKey) return
+    let cancelled = false
+    getNotificationSettings(adminKey)
+      .then((data) => {
+        if (cancelled) return
+        setTemplates(data.settings)
+        setWebhookEnabledState(data.enabled)
+        setConnected(true)
+      })
+      .catch(() => {
+        if (cancelled) return
+        sessionStorage.removeItem('wotakoi-admin-key')
+        setConnected(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const disabled = resetting || reshuffling || syncing || busy
 
@@ -154,14 +178,129 @@ export function AdminControls() {
   }
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      gap: 8,
-      marginTop: 12,
-      width: 'min(100%, 520px)',
-    }}>
+    <>
+      <button
+        onClick={openAdmin}
+        title="Administración"
+        aria-label="Abrir panel de administración"
+        style={{
+          position: 'fixed',
+          top: 14,
+          left: 14,
+          zIndex: 120,
+          width: 42,
+          height: 42,
+          borderRadius: 10,
+          background: 'var(--c-machine-dark)',
+          border: '2px solid var(--c-machine-light)',
+          color: 'var(--c-text-main)',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 16,
+          boxShadow: SHADOWS.floating,
+        }}
+      >
+        🔑
+        {connected && (
+          <span
+            aria-label="Admin conectado"
+            style={{
+              position: 'absolute',
+              top: -3,
+              right: -3,
+              width: 10,
+              height: 10,
+              borderRadius: '50%',
+              background: STATE_COLORS.success,
+              border: '2px solid var(--c-bg)',
+            }}
+          />
+        )}
+      </button>
+
+      <AnimatePresence>
+        {adminOpen && (
+          <>
+            <motion.div
+              className="modal-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={closeAdmin}
+              style={{ position: 'fixed', inset: 0, zIndex: 200 }}
+            />
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'tween', duration: 0.28, ease: 'easeOut' }}
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                bottom: 0,
+                width: 'min(390px, 92vw)',
+                zIndex: 210,
+                background: 'linear-gradient(180deg, var(--c-machine-dark) 0%, #160a26 100%)',
+                borderRight: '3px solid var(--c-machine-light)',
+                boxShadow: '8px 0 30px rgba(0,0,0,0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              <header style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 16px',
+                borderBottom: '2px solid var(--c-machine-light)',
+                background: 'rgba(0,0,0,0.18)',
+              }}>
+                <div>
+                  <div style={{
+                    fontSize: 15,
+                    fontWeight: 900,
+                    color: 'var(--c-text-main)',
+                    textTransform: 'uppercase',
+                    letterSpacing: 1,
+                  }}>
+                    ⚙️ Administración
+                  </div>
+                  <div style={{ marginTop: 2, fontSize: 10, fontWeight: 700, color: 'var(--c-text-light)' }}>
+                    {connected ? 'Sesión administrativa activa' : 'Introduce la clave para gestionar máquinas'}
+                  </div>
+                </div>
+                <button
+                  onClick={closeAdmin}
+                  aria-label="Cerrar administración"
+                  style={{
+                    background: 'rgba(0,0,0,0.2)',
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    borderRadius: 8,
+                    color: 'var(--c-text-light)',
+                    width: 30,
+                    height: 30,
+                    fontSize: 16,
+                    cursor: 'pointer',
+                    fontWeight: 900,
+                    lineHeight: 1,
+                  }}
+                >
+                  ✕
+                </button>
+              </header>
+
+              <div className="library-scroll" style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: 16,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 10,
+              }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, width: '100%' }}>
         <input
           aria-label="Clave de administrador"
@@ -393,6 +532,11 @@ export function AdminControls() {
           </ul>
         </details>
       )}
-    </div>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   )
 }

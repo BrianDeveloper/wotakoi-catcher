@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { useAnimation } from 'framer-motion'
 import { consumeCapsule } from '../lib/api'
 import { simulatePacking } from '../lib/gamePhysics'
+import { playDispense, playDrop, playGrab, playOpenCapsule, playShake } from '../lib/soundEffects'
 import type { AnimeEntry, CapsulePosition, MachineState } from '../types'
 import type { MutableRefObject } from 'react'
 
@@ -10,7 +11,6 @@ type AnimationController = ReturnType<typeof useAnimation>
 export interface ClawAnimationApi {
   clawXControls: AnimationController
   clawYControls: AnimationController
-  clawProngsControls: AnimationController
   grabbedCapsuleControls: AnimationController
   chuteX: number
   currentClawX: MutableRefObject<number>
@@ -68,6 +68,7 @@ export function useClawPayout({ anim, machineData, sessionStartedRef, isIdleRef 
   const handleShake = useCallback(() => {
     if (machineState !== 'idle' || isShaking || remaining.length === 0) return
     setIsShaking(true)
+    playShake()
 
     // Apply explosive upward force to current positions
     const explosiveNodes = positions.map((pos) => ({
@@ -120,6 +121,7 @@ export function useClawPayout({ anim, machineData, sessionStartedRef, isIdleRef 
 
     // 2. Move Y down
     setMachineState('moving_y_down')
+    playDrop()
     await anim.clawYControls.start({
       height: picked ? targetPos.y - 20 : 200, // Arm length
       transition: { duration: 1.2, ease: 'easeIn' }
@@ -127,10 +129,8 @@ export function useClawPayout({ anim, machineData, sessionStartedRef, isIdleRef 
 
     // 3. Grab
     setMachineState('grabbing')
-    await anim.clawProngsControls.start({
-      rotate: [0, -30], // Close prongs
-      transition: { duration: 0.3 }
-    })
+    playGrab()
+    await new Promise((resolve) => setTimeout(resolve, 300))
 
     let nextRemaining = remaining
 
@@ -160,10 +160,7 @@ export function useClawPayout({ anim, machineData, sessionStartedRef, isIdleRef 
 
     // 6. Drop or release
     setMachineState('dropping')
-    await anim.clawProngsControls.start({
-      rotate: 0, // Open prongs
-      transition: { duration: 0.3 }
-    })
+    await new Promise((resolve) => setTimeout(resolve, 260))
 
     if (picked) {
       // Animate capsule falling
@@ -172,6 +169,7 @@ export function useClawPayout({ anim, machineData, sessionStartedRef, isIdleRef 
         opacity: 0,
         transition: { duration: 0.5, ease: 'easeIn' }
       })
+      playDispense()
       setDispensed(picked)
       setMachineState(nextRemaining.length === 0 ? 'empty' : 'dispensed')
     } else {
@@ -188,6 +186,7 @@ export function useClawPayout({ anim, machineData, sessionStartedRef, isIdleRef 
     const opened = dispensed
     if (!opened) return
 
+    playOpenCapsule()
     // Abrir la modal INMEDIATAMENTE (sin bloquear por el backend)
     setModalAnime(opened)
     setDispensed(null)

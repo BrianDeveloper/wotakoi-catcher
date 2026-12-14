@@ -1,15 +1,30 @@
+import { useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { useClawMachine } from './context/ClawMachineContext'
-import type { ThemeStyle } from './types'
+import type { MachineKey, ThemeStyle } from './types'
 import { SHADOWS, STATE_COLORS } from './constants/theme'
+import { isSfxMuted, setSfxMuted } from './lib/soundEffects'
 import { MachineSelector } from './components/machine/MachineSelector'
 import { CapsuleModal } from './components/modals/CapsuleModal'
 import { HistoryDrawer } from './components/history/HistoryDrawer'
 import { TitlesDrawer } from './components/library/TitlesDrawer'
 import { AdminControls } from './components/admin/AdminControls'
 
+const MACHINE_SUBTITLES: Record<MachineKey, string> = {
+  anime: '¡Descubre tu próximo anime!',
+  movie: '¡Descubre tu próxima película!',
+  series: '¡Descubre tu próxima serie!',
+}
+
 export default function GachaponViewer() {
   const { activeMachine, loading, loadError, openHistory, openLibrary, modalAnime, handleCloseModal } = useClawMachine()
+  const [muted, setMuted] = useState(() => isSfxMuted())
+
+  const toggleMute = () => {
+    const next = !muted
+    setMuted(next)
+    setSfxMuted(next)
+  }
 
   return (
     <div style={{
@@ -25,6 +40,33 @@ export default function GachaponViewer() {
       '--c-machine-light': activeMachine.light,
       '--c-machine-accent': activeMachine.accent,
     } as ThemeStyle}>
+
+      {/* Sound toggle (discreto, fijo arriba-derecha) */}
+      <button
+        onClick={toggleMute}
+        title={muted ? 'Activar efectos de sonido' : 'Silenciar efectos de sonido'}
+        aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
+        style={{
+          position: 'fixed',
+          top: 14,
+          right: 114,
+          zIndex: 120,
+          width: 42,
+          height: 42,
+          borderRadius: 10,
+          background: 'var(--c-machine-dark)',
+          border: '2px solid var(--c-machine-light)',
+          color: 'var(--c-text-main)',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 16,
+          boxShadow: SHADOWS.floating,
+        }}
+      >
+        {muted ? '🔇' : '🔊'}
+      </button>
 
       {/* Library toggle (discreto, fijo arriba-derecha) */}
       <button
@@ -93,9 +135,8 @@ export default function GachaponViewer() {
           WOTAKOI-CATCHER
         </h1>
         <p style={{ margin: '8px 0 0', fontWeight: 700, color: 'var(--c-text-light)' }}>
-          ¡Descubre tu próximo anime!
+          {MACHINE_SUBTITLES[activeMachine.key]}
         </p>
-        <AdminControls />
       </div>
 
       {/* Loading / Error states */}
@@ -140,6 +181,9 @@ export default function GachaponViewer() {
 
       {/* Library Drawer */}
       <TitlesDrawer />
+
+      {/* Admin Drawer + Toggle */}
+      <AdminControls />
     </div>
   )
 }

@@ -2,14 +2,23 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useClawMachine } from '../../context/ClawMachineContext'
 import { useHistoryRatings } from '../../hooks/useHistoryRatings'
-import { SHADOWS } from '../../constants/theme'
+import { SHADOWS, STATE_COLORS, SURFACES } from '../../constants/theme'
+import { categoryEmoji } from '../../lib/format'
 import type { AnimeEntry } from '../../types'
+import { CoverImage } from '../ui/CoverImage'
 import { RatingPodium } from './RatingPodium'
 import { HistoryCard } from './HistoryCard'
 import { RatingForm } from './RatingForm'
 
 export function HistoryDrawer() {
-  const { history, historyOpen, closeHistory, refreshHistory } = useClawMachine()
+  const {
+    history,
+    watching,
+    historyOpen,
+    closeHistory,
+    refreshHistory,
+    handleSetTitleStatus,
+  } = useClawMachine()
   const {
     rankings,
     loading: rankingsLoading,
@@ -17,14 +26,36 @@ export function HistoryDrawer() {
     refresh: refreshRankings,
   } = useHistoryRatings(historyOpen)
   const [ratingTarget, setRatingTarget] = useState<AnimeEntry | null>(null)
+  const [markingId, setMarkingId] = useState<string | null>(null)
+  const [watchingError, setWatchingError] = useState<string | null>(null)
 
   const handleClose = () => {
     setRatingTarget(null)
+    setWatchingError(null)
     closeHistory()
   }
 
   const handleSaved = async () => {
     await Promise.all([refreshHistory(), refreshRankings()])
+  }
+
+  const markWatchedAndRate = async (item: AnimeEntry) => {
+    const adminKey = sessionStorage.getItem('wotakoi-admin-key')
+    if (!adminKey) {
+      setWatchingError('Conecta la administración (🔑) para marcar obras como vistas.')
+      return
+    }
+    setMarkingId(item.id)
+    setWatchingError(null)
+    try {
+      await handleSetTitleStatus(adminKey, item.id, 'WATCHED')
+      await refreshRankings()
+      setRatingTarget({ ...item, status: 'WATCHED' })
+    } catch (err) {
+      setWatchingError(err instanceof Error ? err.message : 'No se pudo marcar como vista.')
+    } finally {
+      setMarkingId(null)
+    }
   }
 
   return (
@@ -115,6 +146,86 @@ export function HistoryDrawer() {
               flexDirection: 'column',
               gap: 9,
             }}>
+              {watching.length > 0 && (
+                <section style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                  marginBottom: 6,
+                  padding: '9px 10px',
+                  borderRadius: 11,
+                  background: 'rgba(56,189,248,0.08)',
+                  border: '1px solid rgba(56,189,248,0.35)',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{
+                      fontSize: 10,
+                      fontWeight: 900,
+                      letterSpacing: 1,
+                      textTransform: 'uppercase',
+                      color: '#38bdf8',
+                    }}>
+                      📺 Viendo ahora ({watching.length})
+                    </span>
+                  </div>
+                  {watchingError && (
+                    <span role="alert" style={{ fontSize: 11, fontWeight: 700, color: STATE_COLORS.error }}>
+                      {watchingError}
+                    </span>
+                  )}
+                  {watching.map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        background: SURFACES.cardBg,
+                        border: `1px solid ${SURFACES.cardBorder}`,
+                        borderRadius: 9,
+                        padding: 6,
+                      }}
+                    >
+                      <CoverImage
+                        src={item.image}
+                        alt={item.title}
+                        style={{ width: 34, height: 48, borderRadius: 5, objectFit: 'cover', flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: 'var(--c-text-main)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}>
+                          {categoryEmoji(item.category)} {item.title}
+                        </div>
+                        <div style={{ marginTop: 4 }}>
+                          <button
+                            onClick={() => void markWatchedAndRate(item)}
+                            disabled={markingId !== null}
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 800,
+                              padding: '3px 9px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(74,222,128,0.5)',
+                              background: 'rgba(74,222,128,0.14)',
+                              color: STATE_COLORS.success,
+                              cursor: markingId !== null ? 'wait' : 'pointer',
+                            }}
+                          >
+                            {markingId === item.id ? 'Guardando…' : '✓ Vista y calificar'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </section>
+              )}
+
               <div style={{
                 display: 'flex',
                 alignItems: 'center',

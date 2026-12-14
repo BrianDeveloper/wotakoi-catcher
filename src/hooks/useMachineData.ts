@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { CAPSULE_LIMIT } from '../constants/game'
-import { fetchAnimes, fetchHistory } from '../lib/api'
+import { fetchAnimes, fetchHistory, fetchTitles } from '../lib/api'
 import { generateCapsulePositions } from '../lib/gamePhysics'
 import type { AnimeEntry, CapsulePosition, MachineKey } from '../types'
 
@@ -15,6 +15,7 @@ export function useMachineData({ isSessionActive }: UseMachineDataOptions = {}) 
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [history, setHistory] = useState<AnimeEntry[]>([])
+  const [watching, setWatching] = useState<AnimeEntry[]>([])
 
   const activeRef = useRef(isSessionActive)
   activeRef.current = isSessionActive
@@ -51,11 +52,10 @@ export function useMachineData({ isSessionActive }: UseMachineDataOptions = {}) 
   }, [])
 
   const refreshHistory = useCallback(async () => {
-    try {
-      const items = await fetchHistory()
-      setHistory(items)
-    } catch {
-      setHistory([])
+    const [historyResult, titlesResult] = await Promise.allSettled([fetchHistory(), fetchTitles()])
+    setHistory(historyResult.status === 'fulfilled' ? historyResult.value : [])
+    if (titlesResult.status === 'fulfilled') {
+      setWatching(titlesResult.value.filter((item) => item.status === 'WATCHING'))
     }
   }, [])
 
@@ -65,6 +65,7 @@ export function useMachineData({ isSessionActive }: UseMachineDataOptions = {}) 
     loading,
     loadError,
     history,
+    watching,
     setPositions,
     reload,
     appendCapsule,

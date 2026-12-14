@@ -1,4 +1,4 @@
-import { CAPSULE_RADIUS, BOUNDS } from '../constants/game'
+import { CAPSULE_RADIUS, BOUNDS } from '../constants/game.ts'
 import type { CapsulePosition, InitialNode } from '../types'
 
 interface PackNode {
@@ -7,6 +7,22 @@ interface PackNode {
   vx: number
   vy: number
   rotation: number
+}
+
+function clampToBounds(n: PackNode, restitution: number, damping: number) {
+  if (n.y + CAPSULE_RADIUS > BOUNDS.maxY) {
+    n.y = BOUNDS.maxY - CAPSULE_RADIUS
+    if (n.vy > 0) n.vy *= -restitution
+    n.vx *= damping
+  }
+  if (n.x - CAPSULE_RADIUS < BOUNDS.minX) {
+    n.x = BOUNDS.minX + CAPSULE_RADIUS
+    if (n.vx < 0) n.vx *= -restitution
+  }
+  if (n.x + CAPSULE_RADIUS > BOUNDS.maxX) {
+    n.x = BOUNDS.maxX - CAPSULE_RADIUS
+    if (n.vx > 0) n.vx *= -restitution
+  }
 }
 
 export function simulatePacking(count: number, initialNodes?: InitialNode[]): CapsulePosition[] {
@@ -31,50 +47,35 @@ export function simulatePacking(count: number, initialNodes?: InitialNode[]): Ca
 
   for (let step = 0; step < iterations; step++) {
     for (let i = 0; i < count; i++) {
-      let n = nodes[i]
+      const n = nodes[i]
       n.vy += gravity
-
       n.x += n.vx
       n.y += n.vy
-
-      if (n.y + CAPSULE_RADIUS > BOUNDS.maxY) {
-        n.y = BOUNDS.maxY - CAPSULE_RADIUS
-        n.vy *= -restitution
-        n.vx *= damping
-      }
-
-      if (n.x - CAPSULE_RADIUS < BOUNDS.minX) {
-        n.x = BOUNDS.minX + CAPSULE_RADIUS
-        n.vx *= -restitution
-      }
-      if (n.x + CAPSULE_RADIUS > BOUNDS.maxX) {
-        n.x = BOUNDS.maxX - CAPSULE_RADIUS
-        n.vx *= -restitution
-      }
+      clampToBounds(n, restitution, damping)
     }
 
     for (let i = 0; i < count; i++) {
       for (let j = i + 1; j < count; j++) {
-        let dx = nodes[j].x - nodes[i].x
-        let dy = nodes[j].y - nodes[i].y
-        let distSq = dx * dx + dy * dy
-        let minDist = CAPSULE_RADIUS * 2
+        const dx = nodes[j].x - nodes[i].x
+        const dy = nodes[j].y - nodes[i].y
+        const distSq = dx * dx + dy * dy
+        const minDist = CAPSULE_RADIUS * 2
         if (distSq < minDist * minDist && distSq > 0) {
-          let dist = Math.sqrt(distSq)
-          let overlap = minDist - dist
-          let nx = dx / dist
-          let ny = dy / dist
+          const dist = Math.sqrt(distSq)
+          const overlap = minDist - dist
+          const nx = dx / dist
+          const ny = dy / dist
 
           nodes[i].x -= nx * overlap * 0.5
           nodes[i].y -= ny * overlap * 0.5
           nodes[j].x += nx * overlap * 0.5
           nodes[j].y += ny * overlap * 0.5
 
-          let dvx = nodes[j].vx - nodes[i].vx
-          let dvy = nodes[j].vy - nodes[i].vy
-          let dot = dvx * nx + dvy * ny
+          const dvx = nodes[j].vx - nodes[i].vx
+          const dvy = nodes[j].vy - nodes[i].vy
+          const dot = dvx * nx + dvy * ny
           if (dot < 0) {
-            let impulse = dot * (1 + restitution) * 0.5
+            const impulse = dot * (1 + restitution) * 0.5
             nodes[i].vx += nx * impulse
             nodes[i].vy += ny * impulse
             nodes[j].vx -= nx * impulse
@@ -82,6 +83,7 @@ export function simulatePacking(count: number, initialNodes?: InitialNode[]): Ca
           }
         }
       }
+      clampToBounds(nodes[i], restitution, damping)
     }
   }
 

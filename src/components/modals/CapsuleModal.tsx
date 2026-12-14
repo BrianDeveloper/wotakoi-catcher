@@ -169,13 +169,28 @@ export function CapsuleModal({ anime, onClose }: CapsuleModalProps) {
             </div>
           )}
 
+          <div style={{ textAlign: 'center', marginTop: 14 }}>
+            <span style={{
+              display: 'inline-block',
+              fontSize: 11,
+              fontWeight: 800,
+              color: '#38bdf8',
+              background: 'rgba(56,189,248,0.12)',
+              border: '1px solid rgba(56,189,248,0.4)',
+              borderRadius: 999,
+              padding: '3px 10px',
+            }}>
+              📺 Marcada como «Viendo ahora»
+            </span>
+          </div>
+
           {/* Close button */}
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             onClick={onClose}
             style={{
-              marginTop: 24,
+              marginTop: 16,
               width: '100%',
               padding: '14px 0',
               borderRadius: 14,

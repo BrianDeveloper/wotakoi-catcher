@@ -1,5 +1,5 @@
 import config from './config.js'
-import { REST, Routes, SlashCommandBuilder } from 'discord.js'
+import { PermissionFlagsBits, REST, Routes, SlashCommandBuilder } from 'discord.js'
 import {
   getAllTitlesPage,
   getById,
@@ -7,8 +7,11 @@ import {
   getRatingsForMedia,
   getWatchStatsById,
   insertSuggestion,
+  searchAllTitles,
   searchWatchedTitles,
+  TITLE_STATUSES,
   updateMeta,
+  updateTitleStatus,
   upsertRating,
 } from './supabase.js'
 import {
@@ -39,7 +42,10 @@ export const suggestionCommand = new SlashCommandBuilder()
   .setName('sugerir')
   .setDescription('Envía y categoriza una sugerencia de contenido para la máquina')
   .addStringOption((option) =>
-    option.setName('titulo').setDescription('Nombre exacto de la obra').setRequired(true))
+    option.setName('titulo')
+      .setDescription('Nombre exacto de la obra')
+      .setRequired(true)
+      .setAutocomplete(true))
   .addStringOption((option) =>
     option.setName('categoria')
       .setDescription('Categoría de la obra')
@@ -48,6 +54,25 @@ export const suggestionCommand = new SlashCommandBuilder()
         { name: 'Anime', value: 'anime' },
         { name: 'Película', value: 'movie' },
         { name: 'Serie', value: 'series' }))
+
+export const statusCommand = new SlashCommandBuilder()
+  .setName('estado')
+  .setDescription('Cambia el estado de una obra (requiere permiso de gestión)')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption((option) =>
+    option.setName('titulo')
+      .setDescription('Obra a actualizar')
+      .setRequired(true)
+      .setAutocomplete(true))
+  .addStringOption((option) =>
+    option.setName('estado')
+      .setDescription('Nuevo estado de la obra')
+      .setRequired(true)
+      .addChoices(
+        { name: 'En cola (PENDING)', value: 'PENDING' },
+        { name: 'En máquina (IN_MACHINE)', value: 'IN_MACHINE' },
+        { name: 'Viendo (WATCHING)', value: 'WATCHING' },
+        { name: 'Vista (WATCHED)', value: 'WATCHED' }))
 
 export const titlesCommand = new SlashCommandBuilder()
   .setName('titulos')
@@ -107,11 +132,12 @@ export async function registerDiscordCommands() {
         titlesCommand.toJSON(),
         calificarCommand.toJSON(),
         rankingCommand.toJSON(),
+        statusCommand.toJSON(),
         ayudaCommand.toJSON(),
       ],
     },
   )
-  console.log('[discord] Comandos /sugerir, /titulos, /calificar, /ranking y /ayuda registrados en el servidor.')
+  console.log('[discord] Comandos /sugerir, /titulos, /calificar, /ranking, /estado y /ayuda registrados en el servidor.')
 }
 
 function getOption(interaction, name) {
@@ -239,22 +265,87 @@ async function createTitleListMessage(interaction) {
   })
 }
 
-async function findWatchedMedia(rawTitle) {
+async function findMediaByQuery(rawTitle, searchFn, emptyMessage, notFoundPrefix) {
   const value = String(rawTitle || '').trim()
-  if (!value) return { error: 'No se recibió el título a calificar.' }
+  if (!value) return { error: emptyMessage }
 
   const { data: byId, error: byIdError } = await getById(value)
   if (!byIdError && byId) return { media: byId }
 
-  const { data: matches, error: searchError } = await searchWatchedTitles(value, 25)
+  const { data: matches, error: searchError } = await searchFn(value, 25)
   if (searchError) return { error: searchError.message || String(searchError) }
   const list = matches || []
   const normalized = value.toLowerCase()
   const exact = list.filter((item) => String(item.title || '').trim().toLowerCase() === normalized)
   if (exact.length === 1) return { media: exact[0] }
   if (list.length === 1) return { media: list[0] }
-  if (!list.length) return { error: `No encontramos una obra vista que coincida con «${value}».` }
+  if (!list.length) return { error: `${notFoundPrefix} «${value}».` }
   return { ambiguous: list.slice(0, 5) }
+}
+
+function hasManageGuildPermission(interaction) {
+  if (!interaction.member) return false
+  try {
+    const perms = BigInt(interaction.member.permissions || 0)
+    return (perms & (PermissionFlagsBits.ManageGuild | PermissionFlagsBits.Administrator)) !== 0n
+  } catch {
+    return false
+  }
+}
+
+const STATUS_DISPLAY = {
+  PENDING: '🗂 En cola (PENDING)',
+  IN_MACHINE: '🎰 En máquina (IN_MACHINE)',
+  WATCHING: '📺 Viendo (WATCHING)',
+  WATCHED: '✅ Vista (WATCHED)',
+}
+
+async function createSetStatusResponse(interaction) {
+  if (!hasManageGuildPermission(interaction)) {
+    return { content: '⚠️ Necesitas permiso de gestionar servidor para cambiar el estado de una obra.' }
+  }
+
+  const rawTitle = getOption(interaction, 'titulo')
+  const newStatus = String(getOption(interaction, 'estado') || '').trim().toUpperCase()
+  if (!TITLE_STATUSES.includes(newStatus)) {
+    return { content: '⚠️ El estado seleccionado no es válido.' }
+  }
+
+  const found = await findMediaByQuery(
+    rawTitle,
+    searchAllTitles,
+    'No se recibió la obra a actualizar.',
+    'No encontramos ninguna obra que coincida con',
+  )
+  if (found.error) return { content: `⚠️ ${found.error}` }
+  if (found.ambiguous) {
+    const options = found.ambiguous.map((item) => `• ${item.title}`).join('\n')
+    return { content: `⚠️ Hay varias obras que coinciden. Selecciona una desde el autocompletado:\n${options}` }
+  }
+
+  const { data: updated, error } = await updateTitleStatus(found.media.id, newStatus)
+  if (error || !updated) {
+    console.error('[discord] Error al actualizar estado:', error?.message || error)
+    return { content: '❌ No se pudo actualizar el estado. Inténtalo más tarde.' }
+  }
+
+  const cat = CATEGORY_META[updated.category] || { emoji: '🏷', label: 'Sin categoría' }
+  return {
+    embeds: [{
+      color: newStatus === 'WATCHED' ? 0x4ade80 : 0x38bdf8,
+      title: '🔄 Estado actualizado',
+      description: newStatus === 'WATCHED'
+        ? `**${updated.title}** quedó marcada como vista. Ya puedes usar \`/calificar\`.`
+        : `Se actualizó el estado de **${updated.title}**.`,
+      fields: [
+        { name: 'Categoría', value: `${cat.emoji} ${cat.label}`, inline: true },
+        { name: 'Nuevo estado', value: STATUS_DISPLAY[newStatus] || newStatus, inline: true },
+      ],
+      footer: { text: 'Wotakoi Machine · Estado' },
+      timestamp: new Date().toISOString(),
+    }],
+    allowed_mentions: { parse: [] },
+  }
 }
 
 async function createRatingResponse(interaction) {
@@ -271,7 +362,12 @@ async function createRatingResponse(interaction) {
   })
   if (validation.error) return { content: `⚠️ ${validation.error}` }
 
-  const found = await findWatchedMedia(rawTitle)
+  const found = await findMediaByQuery(
+    rawTitle,
+    searchWatchedTitles,
+    'No se recibió el título a calificar.',
+    'No encontramos una obra vista que coincida con',
+  )
   if (found.error) return { content: `⚠️ ${found.error}` }
   if (found.ambiguous) {
     const options = found.ambiguous.map((item) => `• ${item.title}`).join('\n')
@@ -386,6 +482,11 @@ export async function buildDiscordInteractionResponse(interaction) {
   if (commandName === 'ranking') {
     const data = await createRankingMessage(interaction)
     return { type: 4, data }
+  }
+
+  if (commandName === 'estado') {
+    const data = await createSetStatusResponse(interaction)
+    return { type: 4, data: { ...data, flags: 64 } }
   }
 
   if (commandName === 'ayuda') {

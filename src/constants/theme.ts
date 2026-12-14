@@ -18,8 +18,10 @@ export const METAL = {
     body: '#8b939c',
     low: '#6d747d',
     edge: '#50575f',
+    outline: '#18181b',
+    rubber: '#1e293b',
   },
-  cable: ['#5a5f66', '#c8ced6', '#8b939c', '#e6eaee'],
+  cable: ['#3f454e', '#c8ced6', '#7b838d', '#e6eaee'],
   led: { idle: '#22c55e', busy: '#f59e0b' },
 }
 

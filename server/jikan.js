@@ -459,6 +459,49 @@ export async function getSuggestionMeta(title, category, year = null) {
   return result.anime
 }
 
+export function formatTMDBAutocompleteSuggestions(rawResults = [], limit = 15) {
+  const seen = new Set()
+  const items = []
+  for (const result of rawResults) {
+    if (!result) continue
+    if (result.media_type && result.media_type !== 'tv' && result.media_type !== 'movie') continue
+    const title = String(getDisplayTitle(result) || '').trim()
+    if (!title) continue
+    const rawDate = result.media_type === 'movie' ? result.release_date : result.first_air_date
+    const year = typeof rawDate === 'string' && /^\d{4}/.test(rawDate) ? rawDate.slice(0, 4) : ''
+    const key = `${title.toLowerCase()}::${year}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const isAnime = (result.genre_ids || []).includes(GENRE_ANIMATION)
+    const category = isAnime ? 'anime' : (result.media_type === 'movie' ? 'movie' : 'series')
+    items.push({ title, year, category })
+    if (items.length >= limit) break
+  }
+  return items
+}
+
+export async function searchTMDBSuggestions(query, category = null, limit = 15) {
+  const cleanQuery = normalizeTMDBSearchQuery(query)
+  if (!TMDB_KEY || cleanQuery.length < 2) return []
+
+  const endpoint = getSearchEndpoint(category)
+  const params = new URLSearchParams({
+    api_key: TMDB_KEY,
+    language: TMDB_LANGUAGE,
+    query: cleanQuery,
+  })
+  const response = await fetch(`${TMDB_BASE}/search/${endpoint}?${params}`, {
+    signal: AbortSignal.timeout(2200),
+  })
+  if (!response.ok) return []
+  const data = await response.json()
+  const mapped = (data?.results || []).map((result) =>
+    endpoint === 'multi'
+      ? result
+      : { ...result, media_type: endpoint === 'movie' ? 'movie' : 'tv' })
+  return formatTMDBAutocompleteSuggestions(filterTMDBResults(mapped, category, null), limit)
+}
+
 function hashId(title) {
   let h = 0
   for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) | 0

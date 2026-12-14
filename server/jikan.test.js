@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   explainMatchRejection,
   filterTMDBResults,
+  formatTMDBAutocompleteSuggestions,
   getSearchEndpoint,
   normalizeTMDBSearchQuery,
   selectDisplayTitle,
@@ -128,4 +129,18 @@ test('includes the best candidate and score when it misses the threshold', () =>
   assert.equal(result.bestMatch, 'One Piece Film: Red')
   assert.equal(result.score, 0.43)
   assert.equal(result.threshold, 0.5)
+})
+
+test('formats and deduplicates TMDB results for /sugerir autocomplete', () => {
+  const suggestions = formatTMDBAutocompleteSuggestions([
+    { media_type: 'tv', name: 'Frieren', first_air_date: '2023-09-29', genre_ids: [16, 18] },
+    { media_type: 'tv', name: 'Frieren', first_air_date: '2023-01-01', genre_ids: [16] },
+    { media_type: 'person', name: 'Someone' },
+    { media_type: 'movie', title: 'Spirited Away', release_date: '2001-07-20', genre_ids: [16] },
+  ])
+
+  assert.deepEqual(suggestions, [
+    { title: 'Frieren', year: '2023', category: 'anime' },
+    { title: 'Spirited Away', year: '2001', category: 'anime' },
+  ])
 })

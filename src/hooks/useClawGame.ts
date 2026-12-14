@@ -17,6 +17,7 @@ export function useClawGame() {
   const [clearing, setClearing] = useState<MachineTarget | null>(null)
   const [slideDir, setSlideDir] = useState<'left' | 'right'>('right')
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [adminOpen, setAdminOpen] = useState(false)
 
   const sessionStarted = useRef(false)
   const isIdleRef = useRef(true)
@@ -27,6 +28,7 @@ export function useClawGame() {
     loading,
     loadError,
     history,
+    watching,
     setPositions,
     reload,
     appendCapsule,
@@ -60,18 +62,25 @@ export function useClawGame() {
   }, [discordSync.syncNow, reload, categoryFilter])
 
   // Cambiar de máquina: deslizar el gabinete hacia el lado del botón pulsado
+  const selectMachine = useCallback((key: MachineKey, explicitDir?: 'left' | 'right') => {
+    if (key === categoryFilter) return
+    const currentIdx = availableMachines.findIndex((m) => m.key === categoryFilter)
+    const nextIdx = availableMachines.findIndex((m) => m.key === key)
+    const dir = explicitDir || (nextIdx >= currentIdx ? 'right' : 'left')
+    setSlideDir(dir)
+    setCategoryFilter(key)
+    payout.resetSession()
+    reload(key, true)
+  }, [availableMachines, categoryFilter, payout.resetSession, reload])
+
   const changeMachine = useCallback((dir: 'left' | 'right') => {
     const idx = availableMachines.findIndex((m) => m.key === categoryFilter)
     const current = idx === -1 ? 0 : idx
     const nextIdx = dir === 'right'
       ? (current + 1) % availableMachines.length
       : (current - 1 + availableMachines.length) % availableMachines.length
-    const key = availableMachines[nextIdx].key
-    setSlideDir(dir)
-    setCategoryFilter(key)
-    payout.resetSession()
-    reload(key, true)
-  }, [availableMachines, categoryFilter, payout.resetSession, reload])
+    selectMachine(availableMachines[nextIdx].key, dir)
+  }, [availableMachines, categoryFilter, selectMachine])
 
   const openHistory = useCallback(async () => {
     setHistoryOpen(true)
@@ -149,8 +158,8 @@ export function useClawGame() {
 
   const handleSetTitleStatus = useCallback(async (adminKey: string, id: string, status: TitleStatus) => {
     await setTitleStatusRequest(adminKey, id, status)
-    await Promise.all([reload(categoryFilter, true), library.reload()])
-  }, [reload, categoryFilter, library.reload])
+    await Promise.all([reload(categoryFilter, true), library.reload(), refreshHistory()])
+  }, [reload, categoryFilter, library.reload, refreshHistory])
 
   const activeMachine = availableMachines.find((m) => m.key === categoryFilter) || availableMachines[0]
 
@@ -161,6 +170,7 @@ export function useClawGame() {
     loading,
     loadError,
     history,
+    watching,
     historyOpen,
     dispensed: payout.dispensed,
     grabbedAnime: payout.grabbedAnime,
@@ -174,10 +184,13 @@ export function useClawGame() {
     activeMachine,
     clawXControls: anim.clawXControls,
     clawYControls: anim.clawYControls,
-    clawProngsControls: anim.clawProngsControls,
     grabbedCapsuleControls: anim.grabbedCapsuleControls,
     chuteX: anim.chuteX,
     changeMachine,
+    selectMachine,
+    adminOpen,
+    openAdmin: () => setAdminOpen(true),
+    closeAdmin: () => setAdminOpen(false),
     startMoving: anim.startMoving,
     stopMoving: anim.stopMoving,
     handleShake: payout.handleShake,

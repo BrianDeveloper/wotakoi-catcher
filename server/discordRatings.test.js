@@ -5,6 +5,7 @@ import {
   buildHelpResponse,
   buildRankingResponse,
   buildRatingResponse,
+  buildSuggestionAutocompleteResponse,
   getRankingRequest,
 } from './discordRatings.js'
 
@@ -104,6 +105,7 @@ test('lista los comandos en la ayuda e incluye la nota de Render', () => {
   const embed = response.embeds[0]
 
   assert.match(embed.description, /\/sugerir/)
+  assert.match(embed.description, /\/estado/)
   assert.match(embed.description, /\/ranking/)
   assert.ok(embed.fields.some((field) => /Render/.test(field.value)))
 })
@@ -138,4 +140,17 @@ test('autocompleta títulos con categoría y límite de Discord', () => {
   assert.ok(response.data.choices[0].name.endsWith('· Película'))
   assert.ok(response.data.choices[0].name.length <= 100)
   assert.equal(response.data.choices[0].value, 'id-0')
+})
+
+test('autocompleta sugerencias de TMDB con año y categoría', () => {
+  const response = buildSuggestionAutocompleteResponse([
+    { title: 'Frieren', year: '2023', category: 'anime' },
+    { title: 'Oppenheimer', year: '2023', category: 'movie' },
+  ])
+
+  assert.equal(response.type, 8)
+  assert.deepEqual(response.data.choices, [
+    { name: 'Frieren (2023) · Anime', value: 'Frieren' },
+    { name: 'Oppenheimer (2023) · Película', value: 'Oppenheimer' },
+  ])
 })

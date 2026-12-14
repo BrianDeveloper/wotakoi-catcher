@@ -1,4 +1,4 @@
-import { RATER_NAME_STORAGE_KEY } from '../constants/ratings'
+import { RATER_NAME_STORAGE_KEY } from '../constants/ratings.ts'
 
 export function getStoredRaterName(): string {
   try {

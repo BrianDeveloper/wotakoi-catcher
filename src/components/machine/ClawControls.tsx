@@ -1,11 +1,107 @@
+import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { useClawMachine } from '../../context/ClawMachineContext'
+import { CAPSULE_LIMIT } from '../../constants/game'
 import { CONTROL_BUTTONS, STATE_COLORS } from '../../constants/theme'
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+}
+
 export function ClawControls() {
-  const { machineState, remaining, isShaking, startMoving, stopMoving, handleShake, handlePlay, activeMachine } = useClawMachine()
+  const {
+    machineState,
+    remaining,
+    isShaking,
+    startMoving,
+    stopMoving,
+    handleShake,
+    handlePlay,
+    handleOpenCapsule,
+    activeMachine,
+    historyOpen,
+    libraryOpen,
+    adminOpen,
+    modalAnime,
+  } = useClawMachine()
   const controlsAccent = activeMachine.theme.controlsAccent
   const canPlay = machineState === 'idle' && remaining.length > 0
+  const activeMoveKey = useRef<string | null>(null)
+  const overlayOpen = historyOpen || libraryOpen || adminOpen || Boolean(modalAnime)
+
+  useEffect(() => {
+    if (overlayOpen) {
+      activeMoveKey.current = null
+      stopMoving()
+      return
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) return
+      const key = event.key.toLowerCase()
+
+      if (key === 'arrowleft' || key === 'a') {
+        event.preventDefault()
+        if (event.repeat || activeMoveKey.current === key) return
+        activeMoveKey.current = key
+        startMoving('left')
+      } else if (key === 'arrowright' || key === 'd') {
+        event.preventDefault()
+        if (event.repeat || activeMoveKey.current === key) return
+        activeMoveKey.current = key
+        startMoving('right')
+      } else if ((key === ' ' || key === 'enter') && !event.repeat) {
+        if (document.activeElement instanceof HTMLButtonElement) return
+        if (canPlay) {
+          event.preventDefault()
+          void handlePlay()
+        } else if (machineState === 'dispensed') {
+          event.preventDefault()
+          handleOpenCapsule()
+        }
+      } else if (key === 'r' && !event.repeat) {
+        if (machineState === 'idle' && !isShaking && remaining.length > 0) {
+          event.preventDefault()
+          handleShake()
+        }
+      }
+    }
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if (activeMoveKey.current === key) {
+        activeMoveKey.current = null
+        stopMoving()
+      }
+    }
+
+    const onBlur = () => {
+      activeMoveKey.current = null
+      stopMoving()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [
+    overlayOpen,
+    canPlay,
+    machineState,
+    isShaking,
+    remaining.length,
+    startMoving,
+    stopMoving,
+    handlePlay,
+    handleOpenCapsule,
+    handleShake,
+  ])
 
   return (
     <div className="control-panel w-full px-3 py-2 flex items-center justify-between overflow-hidden" style={{ height: 88 }}>
@@ -67,18 +163,37 @@ export function ClawControls() {
         </motion.button>
       </div>
 
-      {/* Status Text */}
-      <div className="font-pixel flex-1 min-w-0 truncate text-center hidden min-[440px]:block" style={{
-        fontSize: 8,
-        letterSpacing: '1px',
-        color: 'var(--c-text-main)',
-        textTransform: 'uppercase',
-        textAlign: 'center',
-        textShadow: `0 0 6px ${controlsAccent}`,
-      }}>
-        {machineState !== 'idle' && machineState !== 'dispensed' && machineState !== 'empty' && 'PLAYING...'}
-        {machineState === 'dispensed' && '¡PREMIO!'}
-        {machineState === 'empty' && 'AGOTADO'}
+      {/* Status / LED Capsule Counter */}
+      <div className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1">
+        <div
+          title={`${remaining.length} cápsulas en máquina`}
+          style={{
+            background: '#090d16',
+            border: '2px solid #000',
+            borderRadius: 6,
+            padding: '3px 7px',
+            boxShadow: `inset 0 1px 4px rgba(0,0,0,0.85), 0 0 8px ${controlsAccent}33`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <span
+            className="font-pixel"
+            style={{
+              fontSize: 8,
+              letterSpacing: '0.5px',
+              color: machineState === 'empty' ? STATE_COLORS.error : controlsAccent,
+              textShadow: `0 0 6px ${machineState === 'empty' ? STATE_COLORS.error : controlsAccent}`,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {machineState === 'idle' && `${remaining.length}/${CAPSULE_LIMIT}`}
+            {machineState !== 'idle' && machineState !== 'dispensed' && machineState !== 'empty' && 'PLAYING'}
+            {machineState === 'dispensed' && '¡PREMIO!'}
+            {machineState === 'empty' && 'AGOTADO'}
+          </span>
+        </div>
       </div>
 
       {/* Action Buttons */}

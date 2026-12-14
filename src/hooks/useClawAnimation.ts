@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAnimation } from 'framer-motion'
 import { CHUTE_X } from '../constants/game'
+import { playMoveTick } from '../lib/soundEffects'
 import type { MutableRefObject } from 'react'
 
 const MOVE_STEP = 3 // píxeles por tick del joystick
@@ -9,7 +10,6 @@ const CLAW_RIGHT_BOUND = 260 // límite derecho del riel del gancho
 export function useClawAnimation(isIdleRef: MutableRefObject<boolean>) {
   const clawXControls = useAnimation()
   const clawYControls = useAnimation()
-  const clawProngsControls = useAnimation()
   const grabbedCapsuleControls = useAnimation()
 
   const chuteX = CHUTE_X
@@ -24,6 +24,9 @@ export function useClawAnimation(isIdleRef: MutableRefObject<boolean>) {
       let nextX = currentClawX.current + (dir === 'right' ? MOVE_STEP : -MOVE_STEP)
       nextX = Math.max(chuteX, Math.min(CLAW_RIGHT_BOUND, nextX))
 
+      if (nextX !== currentClawX.current) {
+        playMoveTick()
+      }
       currentClawX.current = nextX
       clawXControls.set({ x: nextX })
     }, 16)
@@ -43,7 +46,6 @@ export function useClawAnimation(isIdleRef: MutableRefObject<boolean>) {
   return {
     clawXControls,
     clawYControls,
-    clawProngsControls,
     grabbedCapsuleControls,
     chuteX,
     currentClawX,

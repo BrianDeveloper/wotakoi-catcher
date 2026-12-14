@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "server": "node server/index.js",
     "register:discord": "node server/registerDiscordCommands.js",
-    "test": "node --test server/*.test.js"
+    "test": "node --test server/*.test.js src/lib/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.115.0",

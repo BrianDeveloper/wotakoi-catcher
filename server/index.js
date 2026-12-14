@@ -5,7 +5,7 @@ import config from './config.js'
 import { buildDiscordInteractionResponse } from './discord.js'
 import { verifyDiscordRequest } from './discordInteractions.js'
 import { getTitles } from './discordSuggestions.js'
-import { buildAutocompleteResponse, getFocusedOption } from './discordRatings.js'
+import { buildAutocompleteResponse, buildSuggestionAutocompleteResponse, getCommandOption, getFocusedOption } from './discordRatings.js'
 import { buildStatusAutocompleteResponse } from './discordTitleList.js'
 import { normalizeRaterKey, validateRating } from './ratings.js'
 import {
@@ -14,7 +14,7 @@ import {
   sendDiscordWebhookNotification,
   validateNotificationSettings,
 } from './discordWebhook.js'
-import { getAnimesMeta, getSuggestionMeta } from './jikan.js'
+import { getAnimesMeta, getSuggestionMeta, searchTMDBSuggestions } from './jikan.js'
 import {
   upsertMedia,
   getByStatus,
@@ -32,6 +32,7 @@ import {
   getRatingsForMedia,
   getRankings,
   searchWatchedTitles,
+  searchAllTitles,
   upsertRating,
   getById,
   resetAll,
@@ -77,8 +78,10 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
 
   const commandName = interaction.data?.name
   const isSlashCommand = interaction.type === 2
-    && ['sugerir', 'titulos', 'calificar', 'ranking', 'ayuda'].includes(commandName)
+    && ['sugerir', 'titulos', 'calificar', 'ranking', 'estado', 'ayuda'].includes(commandName)
   const isRatingAutocomplete = interaction.type === 4 && commandName === 'calificar'
+  const isSuggestionAutocomplete = interaction.type === 4 && commandName === 'sugerir'
+  const isSetStatusAutocomplete = interaction.type === 4 && commandName === 'estado'
   const isStatusAutocomplete = interaction.type === 4 && commandName === 'titulos'
     && interaction.data?.options?.some((opt) => opt.name === 'estado' && opt.focused)
   const isTitlePageButton = interaction.type === 3
@@ -86,7 +89,7 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
   const isRankingPageButton = interaction.type === 3
     && /^ranking:(all|anime|movie|series):\d+$/.test(interaction.data?.custom_id || '')
 
-  if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete && !isStatusAutocomplete) || typeof interaction.token !== 'string') {
+  if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete && !isSuggestionAutocomplete && !isSetStatusAutocomplete && !isStatusAutocomplete) || typeof interaction.token !== 'string') {
     return res.status(400).json({ error: 'Interacción no compatible.' })
   }
 
@@ -97,6 +100,28 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
       return res.json(buildAutocompleteResponse(data || []))
     } catch (error) {
       console.error('[discord] No se pudo autocompletar el título:', error.message)
+      return res.json({ type: 8, data: { choices: [] } })
+    }
+  }
+
+  if (isSuggestionAutocomplete) {
+    try {
+      const category = getCommandOption(interaction, 'categoria') || null
+      const suggestions = await searchTMDBSuggestions(getFocusedOption(interaction), category, 15)
+      return res.json(buildSuggestionAutocompleteResponse(suggestions))
+    } catch (error) {
+      console.error('[discord] No se pudo autocompletar la sugerencia:', error.message)
+      return res.json({ type: 8, data: { choices: [] } })
+    }
+  }
+
+  if (isSetStatusAutocomplete) {
+    try {
+      const { data, error } = await searchAllTitles(getFocusedOption(interaction), 25)
+      if (error) throw new Error(error.message || String(error))
+      return res.json(buildAutocompleteResponse(data || []))
+    } catch (error) {
+      console.error('[discord] No se pudo autocompletar la obra para estado:', error.message)
       return res.json({ type: 8, data: { choices: [] } })
     }
   }
