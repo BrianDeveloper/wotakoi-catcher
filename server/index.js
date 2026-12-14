@@ -78,11 +78,13 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
   const isSlashCommand = interaction.type === 2
     && ['sugerir', 'titulos', 'calificar', 'ranking', 'ayuda'].includes(commandName)
   const isRatingAutocomplete = interaction.type === 4 && commandName === 'calificar'
+  const isStatusAutocomplete = interaction.type === 4 && commandName === 'titulos'
+    && interaction.data?.options?.some((opt) => opt.name === 'estado' && opt.focused)
   const isTitlePageButton = interaction.type === 3
-    && /^titles:(all|anime|movie|series):\d+$/.test(interaction.data?.custom_id || '')
+    && /^titles:(all|anime|movie|series):(PENDING|IN_MACHINE|WATCHING|WATCHED|all):\d+$/.test(interaction.data?.custom_id || '')
   const isRankingPageButton = interaction.type === 3
     && /^ranking:(all|anime|movie|series):\d+$/.test(interaction.data?.custom_id || '')
-  if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete) || typeof interaction.token !== 'string') {
+  if ((!isSlashCommand && !isTitlePageButton && !isRankingPageButton && !isRatingAutocomplete && !isStatusAutocomplete) || typeof interaction.token !== 'string') {
     return res.status(400).json({ error: 'Interacción no compatible.' })
   }
 
@@ -95,17 +97,6 @@ app.post('/api/discord/interactions', express.raw({ type: 'application/json', li
       console.error('[discord] No se pudo autocompletar el título:', error.message)
       return res.json({ type: 8, data: { choices: [] } })
     }
-  }
-
-  const isStatusAutocomplete = interaction.type === 4 && commandName === 'titulos'
-    && interaction.data?.options?.some((opt) => opt.name === 'estado' && opt.focused)
-  if (isStatusAutocomplete) {
-    const focused = getFocusedOption(interaction)?.toLowerCase() || ''
-    const choices = TITLE_STATUSES
-      .filter((s) => s.toLowerCase().includes(focused))
-      .slice(0, 25)
-      .map((s) => ({ name: s, value: s }))
-    return res.json({ type: 8, data: { choices } })
   }
 
   let callback
